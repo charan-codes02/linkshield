@@ -13,6 +13,12 @@ CORS(app)
 
 VT_API_KEY = os.environ.get("VT_API_KEY")
 
+FREE_HOSTING = [
+    "netlify.app", "vercel.app", "github.io", "pages.dev",
+    "web.app", "firebaseapp.com", "onrender.com",
+    "blogspot.com", "wordpress.com", "weebly.com", "wixsite.com"
+]
+
 def clean_link(link):
     link = link.strip()
     while True:
@@ -52,8 +58,11 @@ def check_ssl(domain):
         return {"status": "Invalid / Domain Not Found", "issuer": "-", "days_left": "-"}
 
 def check_domain_age(domain):
+    clean_domain = domain.replace("www.", "")
+    for hosting in FREE_HOSTING:
+        if clean_domain.endswith("." + hosting):
+            return {"created": "Subdomain (Free Hosting)", "age_days": "-"}
     try:
-        clean_domain = domain.replace("www.", "")
         parts = clean_domain.split(".")
         if len(parts) > 2:
             clean_domain = ".".join(parts[-2:])
@@ -90,7 +99,7 @@ def check_virustotal(link):
 
 @app.route("/")
 def home():
-    return "LinkShield Backend V4 Running"
+    return "LinkShield Backend V5 Running"
 
 @app.route("/scan", methods=["POST"])
 def scan():
