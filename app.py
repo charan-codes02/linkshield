@@ -15,6 +15,14 @@ VT_API_KEY = os.environ.get("VT_API_KEY")
 
 def clean_link(link):
     link = link.strip()
+    while True:
+        lower = link.lower()
+        if lower.startswith("https://https://") or lower.startswith("https://http://"):
+            link = link[8:]
+        elif lower.startswith("http://https://") or lower.startswith("http://http://"):
+            link = link[7:]
+        else:
+            break
     lower = link.lower()
     if lower.startswith("https://"):
         link = "https://" + link[8:]
@@ -46,6 +54,9 @@ def check_ssl(domain):
 def check_domain_age(domain):
     try:
         clean_domain = domain.replace("www.", "")
+        parts = clean_domain.split(".")
+        if len(parts) > 2:
+            clean_domain = ".".join(parts[-2:])
         data = requests.get("https://rdap.org/domain/" + clean_domain, timeout=8).json()
         for event in data.get("events", []):
             if event.get("eventAction") == "registration":
@@ -79,7 +90,7 @@ def check_virustotal(link):
 
 @app.route("/")
 def home():
-    return "LinkShield Backend V3 Running"
+    return "LinkShield Backend V4 Running"
 
 @app.route("/scan", methods=["POST"])
 def scan():
