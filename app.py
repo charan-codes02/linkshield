@@ -1,18 +1,28 @@
 import os
+import ssl
+import socket
+import base64
+import requests
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-import ssl, socket, requests
-from datetime import datetime
+from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 app = Flask(__name__)
 CORS(app)
+
 VT_API_KEY = os.environ.get("VT_API_KEY")
 
-def get_domain(link):
-    if not link.startswith("http"):
+def clean_link(link):
+    link = link.strip()
+    if not link.startswith("http://") and not link.startswith("https://"):
         link = "https://" + link
-    return urlparse(link).netloc
+    return link
+
+def get_domain(link):
+    domain = urlparse(link).netloc
+    domain = domain.split(":")[0]
+    return domain
 
 def check_ssl(domain):
     try:
@@ -29,11 +39,12 @@ def check_ssl(domain):
 
 def check_domain_age(domain):
     try:
-        data = requests.get("https://rdap.org/domain/" + domain, timeout=8).json()
+        clean_domain = domain.replace("www.", "")
+        data = requests.get("https://rdap.org/domain/" + clean_domain, timeout=8).json()
         for event in data.get("events", []):
             if event.get("eventAction") == "registration":
                 created = datetime.fromisoformat(event["eventDate"].replace("Z", "+00:00"))
-                age_days = (datetime.now(created.tzinfo) - created).days
+                age_days = (datetime.now(timezone.utc) - created).days
                 return {"created": str(created.date()), "age_days": age_days}
     except Exception:
         pass
@@ -41,21 +52,35 @@ def check_domain_age(domain):
 
 def check_virustotal(link):
     try:
-        import base64
-        if not link.startswith("http"):
-            link = "https://" + link
+        if not VT_API_KEY:
+            return {"malicious": "API key missing", "suspicious": "-", "harmless": "-"}
         url_id = base64.urlsafe_b64encode(link.encode()).decode().strip("=")
         headers = {"x-apikey": VT_API_KEY}
-        data = requests.get("https://www.virustotal.com/api/v3/urls/" + url_id, headers=headers, timeout=10).json()
+        response = requests.get(
+            "https://www.virustotal.com/api/v3/urls/" + url_id,
+            headers=headers,
+            timeout=10
+        )
+        data = response.json()
         stats = data["data"]["attributes"]["last_analysis_stats"]
-        return {"malicious": stats["malicious"], "suspicious": stats["suspicious"], "harmless": stats["harmless"]}
+        return {
+            "malicious": stats["malicious"],
+            "suspicious": stats["suspicious"],
+            "harmless": stats["harmless"]
+        }
     except Exception:
         return {"malicious": "Not scanned yet", "suspicious": "-", "harmless": "-"}
 
+@app.route("/")
+def home():
+    return "LinkShield Backend V2 Running"
+
 @app.route("/scan", methods=["POST"])
 def scan():
-    link = request.json.get("url", "")
+    data = request.get_json(silent=True) or {}
+    link = clean_link(data.get("url", ""))
     domain = get_domain(link)
+
     return jsonify({
         "domain": domain,
         "ssl": check_ssl(domain),
