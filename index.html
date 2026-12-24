@@ -1,142 +1,105 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>LinkShield AI</title>
 <style>
-*{margin:0;padding:0;box-sizing:border-box;font-family:Arial}
-body{background:#020617;color:white}
-nav{display:flex;justify-content:space-between;align-items:center;padding:22px 8%;border-bottom:1px solid #164e63;position:sticky;top:0;background:#020617}
-.logo{color:#00e5ff;font-size:32px;font-weight:bold;text-shadow:0 0 18px #00e5ff}
-nav a{color:white;text-decoration:none;margin-left:35px}
-.hero{text-align:center;padding:90px 20px 60px}
-.hero h1{color:#00e5ff;font-size:54px;margin-bottom:20px}
-.hero p{color:#cbd5e1;font-size:20px;line-height:1.6}
-.btn{background:#00e5ff;color:black;border:none;padding:16px 35px;border-radius:10px;font-weight:bold;font-size:17px;margin-top:30px;cursor:pointer;box-shadow:0 0 25px #00e5ff}
-.scanner{text-align:center;padding:50px 8%}
-.scanner h2{color:#00e5ff;font-size:40px;margin-bottom:35px}
-input{width:55%;padding:17px;border-radius:10px;border:1px solid #00e5ff;background:#0f172a;color:white;font-size:16px}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:25px;margin-top:45px;text-align:left}
-.card{background:#0f172a;border:1px solid #164e63;border-radius:16px;padding:28px;min-height:165px;line-height:1.8}
-.card h3{color:#00e5ff;font-size:24px;margin-bottom:15px}
-.big{font-size:48px;font-weight:bold;color:#00e5ff}
-footer{text-align:center;padding:45px;border-top:1px solid #164e63;color:#94a3b8;line-height:1.8}
-footer b{color:#00e5ff;font-size:28px}
-@media(max-width:800px){.grid{grid-template-columns:1fr}input{width:100%}.hero h1{font-size:36px}nav a{display:none}}
+    * { box-sizing: border-box; font-family: Arial, sans-serif; }
+  body { margin: 0; background: #0b1220; color: white; padding: 20px; }
+  .container { max-width: 600px; margin: auto; }
+  h1 { text-align: center; color: #38bdf8; }
+  p { text-align: center; color: #cbd5e1; }
+  input { width: 100%; padding: 15px; border-radius: 10px; border: none; font-size: 16px; margin: 15px 0; }
+  button { width: 100%; padding: 15px; border: none; border-radius: 10px; background: #0284c7; color: white; font-size: 18px; font-weight: bold; cursor: pointer; }
+  .card { background: #1e293b; padding: 18px; border-radius: 12px; margin-top: 15px; line-height: 1.8; }
+  .card h3 { margin-top: 0; color: #38bdf8; }
+  #result { display: none; }
+  #loading { display: none; text-align: center; margin-top: 20px; color: #facc15; }
 </style>
 </head>
 <body>
-<nav>
-<div class="logo">🛡️ LinkShield AI</div>
-<div><a href="#">Home</a><a href="#scanner">Scanner</a><a href="#">History</a><a href="#">About</a></div>
-</nav>
+<div class="container">
+  <h1>🛡️ LinkShield AI</h1>
+  <p>Check any link for SSL, Domain Age and VirusTotal safety</p>
 
-<section class="hero">
-<h1>AI Powered Phishing Detection System</h1>
-<p>Scan any website using Machine Learning, SSL Verification, Domain<br>Intelligence and VirusTotal.</p>
-<button class="btn" onclick="document.getElementById('scanner').scrollIntoView()">Scan Website</button>
-</section>
+  <input type="text" id="urlInput" placeholder="Paste link here...">
+  <button onclick="scanLink()">Scan Link</button>
 
-<section class="scanner" id="scanner">
-<h2>Website Security Analysis</h2>
-<input id="linkInput" placeholder="https://example.com">
-<button class="btn" style="margin:0 0 0 12px" onclick="checkLink()">🔍 Analyze Website</button>
-<div id="result"></div>
-</section>
-
-<footer><b>LinkShield AI</b><br>AI Powered Phishing Website Detection System<br>© 2026 LinkShield AI | Diploma Final Year Project</footer>
+  <div id="loading">Scanning... please wait</div>
+  <div id="result"></div>
+</div>
 
 <script>
-function checkLink(){
-  let link=document.getElementById("linkInput").value.trim().toLowerCase();
-  let result=document.getElementById("result");
-  if(link===""){alert("Please paste a link first");return;}
-  if(!link.startsWith("http://")&&!link.startsWith("https://")) link="https://"+link;
+async function scanLink() {
+  const url = document.getElementById("urlInput").value.trim();
+  const result = document.getElementById("result");
+  const loading = document.getElementById("loading");
 
-  let risk=0, indicators=[];
-  let https=link.startsWith("https://");
-  if(https) indicators.push("✅ HTTPS Enabled"); else {risk+=25;indicators.push("❌ HTTPS Not Enabled");}
-  if(link.length>75){risk+=15;indicators.push("⚠️ Long URL Detected");} else indicators.push("✅ Normal URL Length");
-  if(link.includes("bit.ly")||link.includes("tinyurl")){risk+=30;indicators.push("❌ Short Link Detected");}
-  if(link.includes("@")){risk+=25;indicators.push("❌ @ Symbol Detected");}
-  if(/\d+\.\d+\.\d+\.\d+/.test(link)){risk+=30;indicators.push("❌ IP Address Used");}
-
-  let brand="Safe", brandText="No brand impersonation detected";
-  ["g00gle","paypa1","amaz0n","faceb00k","paytm-offer","bank-verify"].forEach(function(word){
-    if(link.includes(word)){risk+=25;brand="Danger";brandText="Possible fake brand name: "+word;}
-  });
-  ["free","prize","winner","claim","verify-now"].forEach(function(word){
-    if(link.includes(word)){risk+=15;indicators.push("⚠️ Suspicious word: "+word);}
-  });
-  if(risk>100)risk=100;
-
-  let security=100-risk;
-  let verdict="Safe Website", riskLevel="Low Risk", advice="This website looks safe.";
-  if(risk>=60){verdict="Phishing Website";riskLevel="High Risk";advice="Do not open this website. Do not enter password or OTP.";}
-  else if(risk>=30){verdict="Suspicious Website";riskLevel="Medium Risk";advice="This website may be phishing.";}
-
-  result.innerHTML=
-  "<div class='grid'>"+
-  "<div class='card'><h3>Security Score</h3><div class='big'>"+security+"%</div></div>"+
-  "<div class='card'><h3>Machine Learning</h3><p>● "+verdict+"</p></div>"+
-  "<div class='card'><h3>HTTPS</h3><p>"+(https?"✅ Yes":"❌ No")+"</p></div>"+
-  "<div class='card'><h3>Risk Level</h3><p>"+riskLevel+"</p></div>"+
-  "<div class='card'><h3>URL Length</h3><p>"+link.length+" Characters</p></div>"+
-  "<div class='card'><h3>AI Recommendation</h3><p>"+advice+"</p></div>"+
-  "<div class='card'><h3>🔒 SSL Certificate</h3><p><b>Status:</b> Backend Not Connected</p></div>"+
-  "<div class='card'><h3>🛡️ VirusTotal</h3><p><b>Status:</b> Backend Not Connected</p></div>"+
-  "<div class='card'><h3>🌐 Domain Age</h3><p><b>Status:</b> Backend Not Connected</p></div>"+
-  "<div class='card'><h3>Website Reputation</h3><p>"+verdict+"</p></div>"+
-  "<div class='card'><h3>Suspicious Indicators</h3><p>"+indicators.join("<br>")+"</p></div>"+
-  "<div class='card'><h3>🛡️ Brand Security Check</h3><p><b>Status:</b> "+brand+"<br>"+brandText+"</p></div>"+
-  "</div>";
-}
-const oldCheckLink = checkLink;
-checkLink = async function(){
-  oldCheckLink();
-  let link = document.getElementById("linkInput").value.trim();
-  if(link === "") return;
-  if(!link.startsWith("http://") && !link.startsWith("https://")) link = "https://" + link;
-
-  function updateCard(title, html){
-    document.querySelectorAll(".card").forEach(function(card){
-      if(card.querySelector("h3").innerText.includes(title)){
-        card.querySelector("p").innerHTML = html;
-      }
-    });
+  if (!url) {
+    alert("Please paste a link");
+    return;
   }
 
-  updateCard("SSL Certificate", "Checking...");
-  updateCard("VirusTotal", "Checking...");
-  updateCard("Domain Age", "Checking...");
+  loading.style.display = "block";
+  result.style.display = "none";
 
-  try{
-    let response = await fetch("https://linkshield-cy6t.onrender.com/scan", {
+  try {
+    const response = await fetch("https://linkshield-backend.onrender.com/scan", {
       method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({url: link})
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: url })
     });
-    let data = await response.json();
 
-    updateCard("SSL Certificate",
-      "<b>Status:</b> " + data.ssl.status + "<br>" +
-      "<b>Issuer:</b> " + data.ssl.issuer + "<br>" +
-      "<b>Expires In:</b> " + data.ssl.days_left + " days");
+    const data = await response.json();
 
-    updateCard("Domain Age",
-      "<b>Created:</b> " + data.domain_age.created + "<br>" +
-      "<b>Age:</b> " + data.domain_age.age_days + " days");
+    let score = 100;
+    if (data.ssl.status !== "Valid") score -= 40;
+    if (typeof data.virustotal.malicious === "number") score -= data.virustotal.malicious * 20;
+    if (typeof data.virustotal.suspicious === "number") score -= data.virustotal.suspicious * 5;
+    if (score < 0) score = 0;
 
-    updateCard("VirusTotal",
-      "<b>Malicious:</b> " + data.virustotal.malicious + "<br>" +
-      "<b>Suspicious:</b> " + data.virustotal.suspicious + "<br>" +
-      "<b>Harmless:</b> " + data.virustotal.harmless);
+    let risk = score >= 80 ? "Low Risk ✅" : score >= 50 ? "Medium Risk ⚠️" : "High Risk ❌";
+    let ageText = data.domain_age.age_days === "-" ? "-" : data.domain_age.age_days + " days";
+    let sslDays = data.ssl.days_left === "-" ? "-" : data.ssl.days_left + " days";
 
-  }catch(error){
-    updateCard("SSL Certificate", "Backend is not running");
-    updateCard("VirusTotal", "Backend is not running");
-    updateCard("Domain Age", "Backend is not running");
+    result.innerHTML = `
+      <div class="card">
+        <h3>Result</h3>
+        Domain: ${data.domain}<br>
+        Safety Score: ${score}%<br>
+        Risk: ${risk}
+      </div>
+
+      <div class="card">
+        <h3>🔒 SSL Certificate</h3>
+        Status: ${data.ssl.status}<br>
+        Issuer: ${data.ssl.issuer}<br>
+        Days Left: ${sslDays}
+      </div>
+
+      <div class="card">
+        <h3>🌐 Domain Age</h3>
+        Created: ${data.domain_age.created}<br>
+        Age: ${ageText}
+      </div>
+
+      <div class="card">
+        <h3>🦠 VirusTotal</h3>
+        Malicious: ${data.virustotal.malicious}<br>
+        Suspicious: ${data.virustotal.suspicious}<br>
+        Harmless: ${data.virustotal.harmless}
+      </div>
+    `;
+
+    result.style.display = "block";
+  } catch (error) {
+    result.innerHTML = `<div class="card">Server error. Please try again after 30 seconds.</div>`;
+    result.style.display = "block";
   }
-};
+
+  loading.style.display = "none";
+}
 </script>
 </body>
 </html>
