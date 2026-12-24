@@ -15,13 +15,19 @@ VT_API_KEY = os.environ.get("VT_API_KEY")
 
 def clean_link(link):
     link = link.strip()
-    if not link.startswith("http://") and not link.startswith("https://"):
+    lower = link.lower()
+    if lower.startswith("https://"):
+        link = "https://" + link[8:]
+    elif lower.startswith("http://"):
+        link = "http://" + link[7:]
+    else:
         link = "https://" + link
     return link
 
 def get_domain(link):
-    domain = urlparse(link).netloc
+    domain = urlparse(link).netloc.lower()
     domain = domain.split(":")[0]
+    domain = domain.split("@")[-1]
     return domain
 
 def check_ssl(domain):
@@ -31,11 +37,11 @@ def check_ssl(domain):
             with context.wrap_socket(sock, server_hostname=domain) as ssock:
                 cert = ssock.getpeercert()
         expiry = datetime.strptime(cert["notAfter"], "%b %d %H:%M:%S %Y %Z")
-        days = (expiry - datetime.utcnow()).days
+        days = (expiry - datetime.now(timezone.utc).replace(tzinfo=None)).days
         issuer = dict(x[0] for x in cert["issuer"]).get("organizationName", "Unknown")
         return {"status": "Valid", "issuer": issuer, "days_left": days}
     except Exception:
-        return {"status": "Invalid / Not Found", "issuer": "-", "days_left": "-"}
+        return {"status": "Invalid / Domain Not Found", "issuer": "-", "days_left": "-"}
 
 def check_domain_age(domain):
     try:
@@ -48,7 +54,7 @@ def check_domain_age(domain):
                 return {"created": str(created.date()), "age_days": age_days}
     except Exception:
         pass
-    return {"created": "Unknown", "age_days": "Unknown"}
+    return {"created": "Domain Not Found", "age_days": "-"}
 
 def check_virustotal(link):
     try:
@@ -69,11 +75,11 @@ def check_virustotal(link):
             "harmless": stats["harmless"]
         }
     except Exception:
-        return {"malicious": "Not scanned yet", "suspicious": "-", "harmless": "-"}
+        return {"malicious": "No Report Available", "suspicious": "-", "harmless": "-"}
 
 @app.route("/")
 def home():
-    return "LinkShield Backend V2 Running"
+    return "LinkShield Backend V3 Running"
 
 @app.route("/scan", methods=["POST"])
 def scan():
