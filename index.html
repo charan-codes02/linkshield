@@ -6,28 +6,46 @@
 <title>LinkShield AI</title>
 <style>
     * { box-sizing: border-box; font-family: Arial, sans-serif; }
-  body { margin: 0; background: #0b1220; color: white; padding: 20px; }
-  .container { max-width: 600px; margin: auto; }
-  h1 { text-align: center; color: #38bdf8; }
-  p { text-align: center; color: #cbd5e1; }
-  input { width: 100%; padding: 15px; border-radius: 10px; border: none; font-size: 16px; margin: 15px 0; }
-  button { width: 100%; padding: 15px; border: none; border-radius: 10px; background: #0284c7; color: white; font-size: 18px; font-weight: bold; cursor: pointer; }
-  .card { background: #1e293b; padding: 18px; border-radius: 12px; margin-top: 15px; line-height: 1.8; }
-  .card h3 { margin-top: 0; color: #38bdf8; }
-  #result { display: none; }
+  body { margin: 0; background: #0a0f1e; color: white; padding: 25px 18px; }
+  .container { max-width: 520px; margin: auto; }
+  .logo { text-align: center; font-size: 52px; }
+  h1 { text-align: center; margin: 5px 0; font-size: 38px; }
+  h1 span { color: #38bdf8; }
+  .sub { text-align: center; color: #94a3b8; margin-bottom: 25px; }
+  input { width: 100%; padding: 17px; border-radius: 14px; border: 1px solid #1e293b; background: #111827; color: white; font-size: 16px; }
+  button { width: 100%; padding: 16px; margin-top: 12px; border: none; border-radius: 14px; background: linear-gradient(90deg,#0284c7,#2563eb); color: white; font-size: 18px; font-weight: bold; cursor: pointer; }
   #loading { display: none; text-align: center; margin-top: 20px; color: #facc15; }
+  #result { display: none; }
+  .card { background: #111827; border: 1px solid #1e293b; padding: 20px; border-radius: 16px; margin-top: 16px; line-height: 1.9; color: #cbd5e1; }
+  .card h3 { margin: 0 0 8px; color: white; }
+  .score-card { text-align: center; }
+  .circle { width: 130px; height: 130px; margin: 15px auto; border-radius: 50%; border: 10px solid #22c55e; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .circle b { font-size: 36px; color: white; }
+  .circle small { color: #94a3b8; }
+  .risk { display: inline-block; padding: 6px 18px; border-radius: 20px; background: #14532d; color: #4ade80; font-weight: bold; }
+  .domain { color: #38bdf8; word-break: break-all; }
+  .how { margin-top: 30px; color: #94a3b8; line-height: 1.7; }
+  .how h3 { color: white; text-align: center; }
 </style>
 </head>
 <body>
 <div class="container">
-  <h1>🛡️ LinkShield AI</h1>
-  <p>Check any link for SSL, Domain Age and VirusTotal safety</p>
+  <div class="logo">🛡️</div>
+  <h1>LinkShield <span>AI</span></h1>
+  <p class="sub">Check if a link is safe before you click it</p>
 
-  <input type="text" id="urlInput" placeholder="Paste link here...">
-  <button onclick="scanLink()">Scan Link</button>
+  <input type="text" id="urlInput" placeholder="Enter URL (e.g. https://example.com)">
+  <button onclick="scanLink()">🔍 Scan Link</button>
 
   <div id="loading">Scanning... please wait</div>
   <div id="result"></div>
+
+  <div class="how">
+    <h3>How it works</h3>
+    <p>🔒 <b>SSL Certificate</b> - Checks if the connection is encrypted and valid</p>
+    <p>🌐 <b>Domain Age</b> - New domains are often used for scams</p>
+    <p>🦠 <b>VirusTotal</b> - Checks the link against 70+ security vendors</p>
+  </div>
 </div>
 
 <script>
@@ -35,11 +53,7 @@ async function scanLink() {
   const url = document.getElementById("urlInput").value.trim();
   const result = document.getElementById("result");
   const loading = document.getElementById("loading");
-
-  if (!url) {
-    alert("Please paste a link");
-    return;
-  }
+  if (!url) { alert("Please paste a link"); return; }
 
   loading.style.display = "block";
   result.style.display = "none";
@@ -50,25 +64,28 @@ async function scanLink() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url: url })
     });
-
     const data = await response.json();
 
     let score = 100;
     if (data.ssl.status !== "Valid") score -= 40;
     if (typeof data.virustotal.malicious === "number") score -= data.virustotal.malicious * 20;
     if (typeof data.virustotal.suspicious === "number") score -= data.virustotal.suspicious * 5;
+    if (typeof data.domain_age.age_days === "number" && data.domain_age.age_days < 30) score -= 20;
     if (score < 0) score = 0;
 
-    let risk = score >= 80 ? "Low Risk ✅" : score >= 50 ? "Medium Risk ⚠️" : "High Risk ❌";
+    let risk = score >= 80 ? "Low Risk" : score >= 50 ? "Medium Risk" : "High Risk";
+    let color = score >= 80 ? "#22c55e" : score >= 50 ? "#facc15" : "#ef4444";
     let ageText = data.domain_age.age_days === "-" ? "-" : data.domain_age.age_days + " days";
     let sslDays = data.ssl.days_left === "-" ? "-" : data.ssl.days_left + " days";
 
     result.innerHTML = `
-      <div class="card">
-        <h3>Result</h3>
-        Domain: ${data.domain}<br>
-        Safety Score: ${score}%<br>
-        Risk: ${risk}
+      <div class="card score-card">
+        <h3>Trust Score</h3>
+        <div class="circle" style="border-color:${color}">
+          <b>${score}</b><small>/ 100</small>
+        </div>
+        <span class="risk">${risk}</span>
+        <p class="domain">${data.domain}</p>
       </div>
 
       <div class="card">
@@ -91,13 +108,11 @@ async function scanLink() {
         Harmless: ${data.virustotal.harmless}
       </div>
     `;
-
     result.style.display = "block";
   } catch (error) {
     result.innerHTML = `<div class="card">Server error. Please try again after 30 seconds.</div>`;
     result.style.display = "block";
   }
-
   loading.style.display = "none";
 }
 </script>
